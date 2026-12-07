@@ -1,0 +1,2338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratorio Neurocognitivo VR - LUBIT</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #1e1b4b;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #clinical-hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.92);
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+      width: 375px;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    h1 {
+      margin: 0 0 2px 0;
+      font-size: 15px;
+      color: #fbbf24;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .subtitle {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+    }
+    .subject-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .subject-bar input {
+      user-select: text;
+      -webkit-user-select: text;
+      flex: 1;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    button {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      padding: 8px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      transition: all 0.18s;
+    }
+    button:hover {
+      background: #334155;
+      border-color: #94a3b8;
+    }
+    button.active {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      border-color: #fbbf24;
+      color: #ffffff;
+    }
+    .metrics-box {
+      background: rgba(9, 13, 26, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 11.8px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    .metrics-box b {
+      color: #34d399;
+    }
+    .action-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .action-row button {
+      flex: 1;
+      text-align: center;
+      color: #ffffff;
+    }
+    .export-section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .log-counter {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Panel 2D (Respaldo visual en PC; en VR todo se maneja desde las gafas) -->
+  <div id="clinical-hud">
+    <h1>Batería Neurocognitiva VR</h1>
+    <div class="subtitle">Registro 100% en VR • 20 Minutos • Altura Ojos</div>
+
+    <div class="subject-bar">
+      <input type="text" id="subject-id" placeholder="Escribe nombre en VR..." value="" oninput="syncAllHUDs()" />
+    </div>
+
+    <label style="display:flex; gap:6px; align-items:center; font-size:11.5px; color:#cbd5e1; margin-bottom:8px; cursor:pointer;">
+      <input type="checkbox" id="guide-voice" checked onchange="toggleGuideVoice(this.checked)" /> 🔊 Voz guía (cuenta 3, 2, 1 y frases al terminar)
+    </label>
+
+    <div class="action-row" style="margin-bottom: 10px;">
+      <button id="btn-start-pause" onclick="toggleSessionStartPause()" style="background:#16a34a; border-color:#4ade80;">
+        ▶ Iniciar Sesión
+      </button>
+      <button onclick="prepareNewStudent()" style="background:#0284c7; border-color:#38bdf8;">
+        👤 Nuevo Estudiante
+      </button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-cards" class="active" onclick="switchProtocol('CARDS', false)">
+        1. Fichas de Memoria (6 Rondas)
+      </button>
+      <button id="btn-gonogo" onclick="switchProtocol('GONOGO', false)">
+        2. Go / No-Go Iconos (6 Rondas)
+      </button>
+      <button id="btn-acoustic" onclick="switchProtocol('ACOUSTIC', false)">
+        3. Radar Acústico 3D Ágil (6 Rondas)
+      </button>
+    </div>
+
+    <div class="metrics-box" id="hud-metrics">
+      En espera dentro de VR. Escribe el nombre en el panel izquierdo y toca "Iniciar Sesión".
+    </div>
+
+    <div class="action-row">
+      <button onclick="forceNextLevel()" style="background:#6366f1; border-color:#818cf8;">
+        Siguiente Ronda (+1)
+      </button>
+      <button onclick="resetFullBattery()" style="background:#e11d48; border-color:#f43f5e;">
+        Reiniciar (20:00)
+      </button>
+    </div>
+
+    <div class="export-section">
+      <div class="log-counter">
+        <span>Bloques guardados: <b id="record-count" style="color:#fbbf24;">0</b></span>
+        <span onclick="clearAllRecords()" style="color:#fb7185; cursor:pointer; text-decoration:underline;">Borrar historial</span>
+      </div>
+      <div id="cloud-box" class="log-counter" style="display:none;">
+        <span id="cloud-status">☁</span>
+        <span onclick="resendAllToSheets()" style="color:#38bdf8; cursor:pointer; text-decoration:underline;">Reenviar todo a Sheets</span>
+      </div>
+      <div class="action-row">
+        <button onclick="saveCurrentBlockToLog('Manual')" style="background:#0d9488; border-color:#2dd4bf;">
+          + Guardar Bloque
+        </button>
+        <button onclick="exportCSV()" style="background:#16a34a; border-color:#4ade80;">
+          Descargar Excel (.CSV)
+        </button>
+      </div>
+      <div id="export-fallback" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid #4ade80; border-radius:10px; background:rgba(22,163,74,0.15); font-size:11.5px; line-height:1.5;">
+        <div id="export-msg"></div>
+        <a id="export-link" href="#" style="display:block; margin-top:6px; padding:9px; text-align:center; background:#16a34a; color:#ffffff; font-weight:700; border-radius:8px; text-decoration:none;">⬇ Descargar archivo .CSV</a>
+        <button onclick="copyCSVToClipboard()" style="margin-top:6px; width:100%; text-align:center;">📋 Copiar datos (pegar en Excel)</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
+    import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+    // Altura ergonómica estándar a nivel de los ojos en WebXR
+    const EYE_CENTER_Y = 1.56;
+
+    function drawRoundedBox(ctx, x, y, width, height, radius, fillStyle, strokeStyle, lineWidth = 4) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle) {
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = strokeStyle;
+        ctx.stroke();
+      }
+    }
+
+    function drawVectorIcon(ctx, id, cx, cy, size, color) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+
+      if (id === 'HEART') {
+        const topY = cy - size * 0.3;
+        ctx.moveTo(cx, cy + size * 0.65);
+        ctx.bezierCurveTo(cx - size * 0.9, cy + size * 0.1, cx - size * 0.9, topY - size * 0.4, cx, topY);
+        ctx.bezierCurveTo(cx + size * 0.9, topY - size * 0.4, cx + size * 0.9, cy + size * 0.1, cx, cy + size * 0.65);
+        ctx.fill();
+      } else if (id === 'STAR') {
+        const spikes = 5;
+        const outerR = size * 0.72;
+        const innerR = size * 0.32;
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const angle = (i * Math.PI) / spikes - Math.PI / 2;
+          const x = cx + Math.cos(angle) * r;
+          const y = cy + Math.sin(angle) * r;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (id === 'MOON') {
+        ctx.arc(cx, cy, size * 0.62, 0.4, Math.PI * 1.6, false);
+        ctx.quadraticCurveTo(cx - size * 0.15, cy, cx + Math.cos(0.4) * size * 0.62, cy + Math.sin(0.4) * size * 0.62);
+        ctx.closePath();
+        ctx.fill();
+      } else if (id === 'CLOVER') {
+        const r = size * 0.32;
+        const offsets = [[0, -r], [r, 0], [0, r], [-r, 0]];
+        offsets.forEach(([ox, oy]) => {
+          ctx.moveTo(cx + ox + r * 0.85, cy + oy);
+          ctx.arc(cx + ox, cy + oy, r * 0.85, 0, Math.PI * 2);
+        });
+        ctx.fill();
+      } else if (id === 'GEM') {
+        ctx.moveTo(cx, cy - size * 0.72);
+        ctx.lineTo(cx + size * 0.6, cy);
+        ctx.lineTo(cx, cy + size * 0.72);
+        ctx.lineTo(cx - size * 0.6, cy);
+        ctx.closePath();
+        ctx.fill();
+      } else if (id === 'BOLT') {
+        ctx.moveTo(cx + size * 0.15, cy - size * 0.72);
+        ctx.lineTo(cx - size * 0.45, cy + size * 0.05);
+        ctx.lineTo(cx + size * 0.05, cy + size * 0.05);
+        ctx.lineTo(cx - size * 0.15, cy + size * 0.72);
+        ctx.lineTo(cx + size * 0.45, cy - size * 0.05);
+        ctx.lineTo(cx - size * 0.05, cy - size * 0.05);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // CONFIGURACIÓN DE RONDAS (6 POR JUEGO) Y ESTADO DE SESIÓN
+    // =========================================================================
+    const MAX_ROUNDS_PER_GAME = 6;
+    const MAX_NAME_LENGTH = 24; // más largo no cabe en el panel del teclado
+
+    // =========================================================================
+    // ENVÍO AUTOMÁTICO A GOOGLE SHEETS (opcional; vacío = desactivado)
+    // Pega aquí la URL de la aplicación web de Apps Script (termina en /exec)
+    // y la misma clave que pusiste en TOKEN dentro del script.
+    // =========================================================================
+    const SHEETS_WEBHOOK_URL = '';
+    const SHEETS_TOKEN = 'cambia-esta-clave';
+    const OUTBOX_KEY = 'neuro_vr_outbox_v1';
+    const TOTAL_SESSION_SECONDS = 20 * 60;
+
+    // Lectura/escritura segura: si el navegador bloquea o corrompe el almacenamiento, la página no se cae
+    function loadStoredLogs() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem('neuro_vr_logs_v8') || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        return [];
+      }
+    }
+    function persistLogs() {
+      try {
+        localStorage.setItem('neuro_vr_logs_v8', JSON.stringify(sessionLogs));
+      } catch (err) { /* sin almacenamiento: los datos siguen en memoria hasta descargar el CSV */ }
+    }
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    let sessionLogs = loadStoredLogs();
+    let sessionTimeRemaining = TOTAL_SESSION_SECONDS;
+    let sessionState = 'IDLE'; // 'IDLE' | 'RUNNING' | 'PAUSED' | 'FINISHED'
+
+    let lastBoardTitle = '';
+    let lastBoardInst = '';
+    let lastBoardSub = '';
+
+    setInterval(() => {
+      if (sessionState === 'RUNNING' && sessionTimeRemaining > 0) {
+        sessionTimeRemaining--;
+        if (lastBoardTitle) renderSideBoard();
+        if (sessionTimeRemaining % 5 === 0) window.syncAllHUDs();
+
+        if (sessionTimeRemaining === 0) {
+          sessionState = 'FINISHED';
+          acceptingInput = false;
+          clearTimers();
+          updateStartPauseButtonsUI();
+          window.saveCurrentBlockToLog('Tiempo20MinCompletado');
+          updateVRBoard(
+            '¡TIEMPO DE SESIÓN FINALIZADO (20:00)!',
+            `Se guardaron todos los avances de ${getStudentName()}`,
+            'Toca "Descargar Excel (.CSV)" o "Nuevo Estudiante"'
+          );
+          finishPhrase('time');
+        }
+      }
+    }, 1000);
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function getStudentName() {
+      return document.getElementById('subject-id').value.trim() || 'SIN NOMBRE';
+    }
+
+    // El nombre se bloquea mientras la sesión corre o está en pausa (así todos los bloques quedan con el mismo nombre)
+    function isNameLocked() {
+      return sessionState === 'RUNNING' || sessionState === 'PAUSED';
+    }
+    function hasStudentName() {
+      return document.getElementById('subject-id').value.trim().length > 0;
+    }
+    function warnNameNeeded() {
+      updateVRBoard('ESCRIBE EL NOMBRE PRIMERO', 'Usa el teclado de la izquierda (o dicta el nombre)', 'Luego toca "▶ Iniciar Sesión"');
+      playFeedbackSound(false);
+    }
+
+    function setStudentName(newName) {
+      document.getElementById('subject-id').value = newName;
+      window.syncAllHUDs();
+    }
+
+    function calculateRTStats(rtArray) {
+      if (!rtArray || rtArray.length === 0) return { mean: 0, sd: 0, min: 0, max: 0 };
+      const n = rtArray.length;
+      const mean = rtArray.reduce((a, b) => a + b, 0) / n;
+      const variance = rtArray.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / n;
+      return {
+        mean: Math.round(mean),
+        sd: Math.round(Math.sqrt(variance)),
+        min: Math.min(...rtArray),
+        max: Math.max(...rtArray)
+      };
+    }
+
+    // Huella del bloque actual: evita guardar dos veces los mismos datos (filas duplicadas en el CSV)
+    let lastSavedSig = '';
+    function currentBlockSig() {
+      return [currentProtocol, currentLevel, correctTrials, commissionErrors, omissionErrors, reactionTimes.length].join('|');
+    }
+    function hasActivity() {
+      return correctTrials > 0 || commissionErrors > 0 || omissionErrors > 0;
+    }
+    function hasUnsavedData() {
+      return hasActivity() && currentBlockSig() !== lastSavedSig;
+    }
+    function localDateString(d) {
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    }
+
+    window.saveCurrentBlockToLog = function(origen = 'Manual') {
+      if (hasActivity() && currentBlockSig() === lastSavedSig) {
+        if (origen === 'Manual') {
+          updateVRBoard('BLOQUE YA GUARDADO', 'No hay datos nuevos desde el último guardado', `Bloques guardados: ${sessionLogs.length}`);
+        }
+        return;
+      }
+      const studentName = getStudentName();
+      const stats = calculateRTStats(reactionTimes);
+      const now = new Date();
+      const elapsedSessionSec = TOTAL_SESSION_SECONDS - sessionTimeRemaining;
+
+      let condicionDetalle = `Ronda_${currentLevel}_de_${MAX_ROUNDS_PER_GAME}_${origen}`;
+      if (currentProtocol === 'CARDS') {
+        condicionDetalle = `Ronda_${currentLevel}_de_${MAX_ROUNDS_PER_GAME}_${matchTargetCount}Iguales_${origen}`;
+      }
+
+      const record = {
+        id: newRecordId(),
+        fecha: localDateString(now),
+        hora: now.toTimeString().split(' ')[0],
+        participante: studentName,
+        prueba: currentProtocol,
+        condicion: condicionDetalle,
+        rondas_completadas: maxLevelReached,
+        tiempo_sesion_transcurrido_seg: elapsedSessionSec,
+        aciertos: correctTrials,
+        errores_comision_o_fallo: commissionErrors,
+        errores_omision: omissionErrors,
+        tr_medio_ms: stats.mean,
+        tr_desviacion_ms: stats.sd,
+        tr_min_ms: stats.min,
+        tr_max_ms: stats.max,
+        n_respuestas: reactionTimes.length,
+        ensayos_crudos_ms: reactionTimes.join('|')
+      };
+
+      sessionLogs.push(record);
+      lastSavedSig = currentBlockSig();
+      persistLogs();
+      queueUpload(record);
+      window.syncAllHUDs();
+    };
+
+    // ---- Cola de envío a Google Sheets: si no hay internet, los bloques esperan y se reenvían solos ----
+    function newRecordId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+    function loadOutbox() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) { return []; }
+    }
+    function persistOutbox() {
+      try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch (err) { /* sin almacenamiento */ }
+    }
+    // Mismo orden que las columnas del CSV, más el ID al final
+    function recordToRow(r) {
+      return [
+        r.fecha, r.hora, r.participante, r.prueba, r.condicion,
+        r.rondas_completadas, r.tiempo_sesion_transcurrido_seg, r.aciertos, r.errores_comision_o_fallo, r.errores_omision,
+        r.tr_medio_ms, r.tr_desviacion_ms, r.tr_min_ms, r.tr_max_ms, r.n_respuestas, r.ensayos_crudos_ms,
+        r.id
+      ];
+    }
+
+    let outbox = loadOutbox();
+    let uploadInFlight = false;
+    let lastUploadError = '';
+
+    function cloudStatusText() {
+      if (!SHEETS_WEBHOOK_URL) return '';
+      if (uploadInFlight) return '☁ enviando…';
+      if (outbox.length === 0) return lastUploadError ? '☁ error' : '☁ al día';
+      return `☁ ${outbox.length} pendiente${outbox.length > 1 ? 's' : ''}`;
+    }
+
+    function updateCloudUI() {
+      const el = document.getElementById('cloud-status');
+      const box = document.getElementById('cloud-box');
+      if (box) box.style.display = SHEETS_WEBHOOK_URL ? 'block' : 'none';
+      if (el) {
+        el.textContent = cloudStatusText() + (lastUploadError ? ` — ${lastUploadError}` : '');
+        el.style.color = lastUploadError ? '#fb7185' : (outbox.length ? '#fbbf24' : '#34d399');
+      }
+      if (typeof window.syncAllHUDs === 'function') window.syncAllHUDs();
+    }
+
+    function queueUpload(record) {
+      if (!SHEETS_WEBHOOK_URL) return;
+      if (!record.id) record.id = newRecordId();
+      outbox.push(record);
+      persistOutbox();
+      flushOutbox();
+    }
+
+    async function flushOutbox() {
+      if (!SHEETS_WEBHOOK_URL || uploadInFlight || outbox.length === 0) { updateCloudUI(); return; }
+      uploadInFlight = true;
+      const batch = outbox.slice();
+      const sentIds = new Set(batch.map(r => r.id));
+      updateCloudUI();
+      try {
+        const body = JSON.stringify({ token: SHEETS_TOKEN, rows: batch.map(recordToRow) });
+        const opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body };
+        try {
+          // Se lee la respuesta del script para saber si de verdad se guardó
+          const res = await fetch(SHEETS_WEBHOOK_URL, opts);
+          const reply = await res.json();
+          if (!reply.ok) throw new Error(reply.error || 'el script rechazó el envío');
+        } catch (err) {
+          if (!(err instanceof TypeError)) throw err;
+          // Algunos navegadores bloquean leer la respuesta: se reenvía sin leerla (el ID evita filas repetidas)
+          await fetch(SHEETS_WEBHOOK_URL, { ...opts, mode: 'no-cors' });
+        }
+        outbox = outbox.filter(r => !sentIds.has(r.id));
+        persistOutbox();
+        lastUploadError = '';
+      } catch (err) {
+        lastUploadError = String((err && err.message) || err).slice(0, 60);
+      } finally {
+        uploadInFlight = false;
+        updateCloudUI();
+      }
+    }
+
+    // Reenvía todo el historial guardado (por ejemplo, datos de antes de conectar la hoja); el script ignora repetidos
+    window.resendAllToSheets = function() {
+      if (!SHEETS_WEBHOOK_URL) return;
+      sessionLogs.forEach(r => {
+        if (!r.id) r.id = newRecordId();
+        if (!outbox.some(o => o.id === r.id)) outbox.push(r);
+      });
+      persistLogs();
+      persistOutbox();
+      flushOutbox();
+    };
+
+    setInterval(flushOutbox, 30000);
+    window.addEventListener('online', flushOutbox);
+
+    window.exportCSV = function() {
+      // Dentro de las gafas el navegador no puede descargar archivos: se cierra VR y luego se descarga
+      if (renderer.xr.isPresenting) {
+        const xrSession = renderer.xr.getSession();
+        if (xrSession) {
+          xrSession.addEventListener('end', () => window.exportCSV(), { once: true });
+          xrSession.end();
+          return;
+        }
+      }
+      if (hasUnsavedData()) {
+        window.saveCurrentBlockToLog('ExportParcial');
+      }
+      if (sessionLogs.length === 0) {
+        updateVRBoard('SIN DATOS PARA EXPORTAR', 'Realiza al menos una ronda primero', '');
+        return;
+      }
+
+      const sep = ';';
+      const headers = [
+        'Fecha', 'Hora', 'Nombre_Estudiante', 'Prueba_Neurocognitiva', 'Detalle_Rondas_y_Cierre',
+        'Ronda_Alcanzada', 'Tiempo_Sesion_Transcurrido_Seg', 'Aciertos_Totales', 'Errores_Comision_o_Memoria', 'Errores_Omision',
+        'TR_Medio_ms', 'TR_Desviacion_Estandar_ms', 'TR_Minimo_ms', 'TR_Maximo_ms', 'Total_Respuestas', 'Tiempos_Individuales_ms'
+      ];
+
+      const q = v => `"${String(v).replace(/"/g, '""')}"`;
+      const rows = sessionLogs.map(r => [
+        r.fecha, r.hora, q(r.participante), r.prueba, r.condicion,
+        r.rondas_completadas, r.tiempo_sesion_transcurrido_seg, r.aciertos, r.errores_comision_o_fallo, r.errores_omision,
+        r.tr_medio_ms, r.tr_desviacion_ms, r.tr_min_ms, r.tr_max_ms,
+        r.n_respuestas, q(r.ensayos_crudos_ms)
+      ].join(sep));
+
+      const csvContent = '\uFEFF' + headers.join(sep) + '\r\n' + rows.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const slug = getStudentName().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-_]/g, '_');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `resultados_lubit_vr_${slug}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      // Plan B visible en el panel 2D: enlace de descarga manual y copia de los datos para pegar en Excel
+      lastExport = {
+        url,
+        fileName: `resultados_lubit_vr_${slug}.csv`,
+        tsv: [headers.join('\t')].concat(sessionLogs.map(r => [
+          r.fecha, r.hora, r.participante, r.prueba, r.condicion,
+          r.rondas_completadas, r.tiempo_sesion_transcurrido_seg, r.aciertos, r.errores_comision_o_fallo, r.errores_omision,
+          r.tr_medio_ms, r.tr_desviacion_ms, r.tr_min_ms, r.tr_max_ms, r.n_respuestas, r.ensayos_crudos_ms
+        ].join('\t'))).join('\r\n')
+      };
+      showExportFallback(sessionLogs.length);
+
+      updateVRBoard('¡ARCHIVO EXCEL (.CSV) GENERADO!', `Se exportaron ${sessionLogs.length} bloques`, 'Revisa Descargas o usa el enlace del panel 2D');
+    };
+
+    let lastExport = null;
+
+    function showExportFallback(blockCount) {
+      const box = document.getElementById('export-fallback');
+      if (!box || !lastExport) return;
+      const a = document.getElementById('export-link');
+      a.href = lastExport.url;
+      a.setAttribute('download', lastExport.fileName);
+      document.getElementById('export-msg').textContent =
+        `${blockCount} bloques listos (${lastExport.fileName}). Si no se descargó solo, toca el enlace verde.`;
+      box.style.display = 'block';
+    }
+
+    window.copyCSVToClipboard = async function() {
+      const msg = document.getElementById('export-msg');
+      if (!lastExport) return;
+      try {
+        await navigator.clipboard.writeText(lastExport.tsv);
+        msg.textContent = 'Datos copiados. Abre Excel o Google Sheets y pega con Ctrl+V.';
+      } catch (err) {
+        // Sin permiso de portapapeles: se muestran los datos para copiarlos a mano
+        let area = document.getElementById('export-area');
+        if (!area) {
+          area = document.createElement('textarea');
+          area.id = 'export-area';
+          area.readOnly = true;
+          area.style.cssText = 'width:100%; height:70px; margin-top:6px; font-size:10px;';
+          document.getElementById('export-fallback').appendChild(area);
+        }
+        area.value = lastExport.tsv;
+        area.select();
+        msg.textContent = 'Selecciona todo el texto de abajo, cópialo y pégalo en Excel.';
+      }
+    };
+
+    window.clearAllRecords = function() {
+      if (sessionLogs.length > 0 && !window.confirm(`¿Borrar los ${sessionLogs.length} bloques guardados? Descarga el CSV antes si los necesitas.`)) {
+        return;
+      }
+      sessionLogs = [];
+      try { localStorage.removeItem('neuro_vr_logs_v8'); } catch (err) { /* sin almacenamiento */ }
+      window.syncAllHUDs();
+      playFeedbackSound(false);
+    };
+
+    // =========================================================================
+    // MOTOR DE AUDIO ESPACIAL 3D (CON SEGUIMIENTO REAL DE CABEZA WEBXR)
+    // =========================================================================
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = new AudioContext();
+
+    const baseRowFreqs = [
+      1174.66, 1318.51, 1396.91, // Fila Superior (Agudos brillantes)
+      440.00,  466.16,  493.88,  // Fila Central (Medios neutros)
+      164.81,  146.83,  130.81   // Fila Inferior (Graves profundos)
+    ];
+
+    const xrListenerPos = new THREE.Vector3();
+    const xrListenerQuat = new THREE.Quaternion();
+    const xrForward = new THREE.Vector3();
+    const xrUp = new THREE.Vector3();
+
+    function syncAudioListenerToXR() {
+      const activeCam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+      activeCam.getWorldPosition(xrListenerPos);
+      activeCam.getWorldQuaternion(xrListenerQuat);
+
+      xrForward.set(0, 0, -1).applyQuaternion(xrListenerQuat).normalize();
+      xrUp.set(0, 1, 0).applyQuaternion(xrListenerQuat).normalize();
+
+      const listener = audioCtx.listener;
+      if (listener.positionX) {
+        listener.positionX.value = xrListenerPos.x;
+        listener.positionY.value = xrListenerPos.y;
+        listener.positionZ.value = xrListenerPos.z;
+        listener.forwardX.value = xrForward.x;
+        listener.forwardY.value = xrForward.y;
+        listener.forwardZ.value = xrForward.z;
+        listener.upX.value = xrUp.x;
+        listener.upY.value = xrUp.y;
+        listener.upZ.value = xrUp.z;
+      } else {
+        listener.setPosition(xrListenerPos.x, xrListenerPos.y, xrListenerPos.z);
+        listener.setOrientation(xrForward.x, xrForward.y, xrForward.z, xrUp.x, xrUp.y, xrUp.z);
+      }
+    }
+
+    function playSpatialTone(positionVec3, freq = 440, duration = 0.25, waveType = 'sine', exaggerateStereo = false, extraGain = 0.45) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      syncAudioListenerToXR();
+
+      const panner = audioCtx.createPanner();
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = 1;
+      panner.maxDistance = 15;
+      panner.rolloffFactor = 1.1;
+
+      const stereoMult = exaggerateStereo ? 4.8 : 2.0;
+      panner.positionX.setValueAtTime(positionVec3.x * stereoMult, audioCtx.currentTime);
+      // La altura se exagera respecto a los OJOS (no respecto al suelo): fila media = a la altura de la cabeza
+      const relY = positionVec3.y - EYE_CENTER_Y;
+      panner.positionY.setValueAtTime(xrListenerPos.y + relY * (exaggerateStereo ? 2.0 : 1.0), audioCtx.currentTime);
+      panner.positionZ.setValueAtTime(positionVec3.z, audioCtx.currentTime);
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = waveType;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+      gain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(extraGain, audioCtx.currentTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+      osc.connect(panner);
+      panner.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playRadarSignaturePulse(positionVec3, nodeIdx) {
+      const f = baseRowFreqs[nodeIdx];
+      const row = Math.floor(nodeIdx / 3);
+
+      if (row === 0) {
+        playSpatialTone(positionVec3, f, 0.12, 'sine', true, 0.85);
+        timers.push(setTimeout(() => playSpatialTone(positionVec3, f * 1.25, 0.12, 'sine', true, 0.85), 85));
+        timers.push(setTimeout(() => playSpatialTone(positionVec3, f * 1.50, 0.18, 'triangle', true, 0.90), 170));
+      } else if (row === 1) {
+        playSpatialTone(positionVec3, f, 0.14, 'triangle', true, 0.85);
+        timers.push(setTimeout(() => playSpatialTone(positionVec3, f, 0.18, 'triangle', true, 0.85), 130));
+      } else {
+        playSpatialTone(positionVec3, f, 0.18, 'sawtooth', true, 1.0);
+        timers.push(setTimeout(() => playSpatialTone(positionVec3, f * 0.72, 0.25, 'sawtooth', true, 1.0), 135));
+      }
+    }
+
+    function playFeedbackSound(isSuccess) {
+      const posCenter = new THREE.Vector3(0, EYE_CENTER_Y, -2);
+      if (isSuccess) {
+        playSpatialTone(posCenter, 523.25, 0.16, 'triangle');
+        setTimeout(() => playSpatialTone(posCenter, 659.25, 0.26, 'triangle'), 110);
+      } else {
+        playSpatialTone(posCenter, 165, 0.35, 'sawtooth');
+      }
+    }
+
+    // =========================================================================
+    // VOZ GUÍA: cuenta regresiva "3, 2, 1" al empezar y frases amables al terminar
+    // =========================================================================
+    let guideVoiceOn = true;
+    let countdownActive = false;
+    let countdownTimers = [];
+    let cachedGuideVoice = null;
+
+    const FEMALE_VOICE_HINTS = ['sabina', 'paulina', 'helena', 'sonia', 'elena', 'dalia', 'salome', 'camila', 'maria', 'monica', 'laura', 'francisca', 'luciana', 'female', 'mujer'];
+
+    function pickGuideVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().replace('_', '-').startsWith('es'));
+      if (voices.length === 0) return null;
+      const score = v => {
+        const n = v.name.toLowerCase();
+        const l = v.lang.toLowerCase().replace('_', '-');
+        let s = 0;
+        if (/natural|neural|online/.test(n)) s += 50;
+        if (n.includes('google')) s += 40;
+        if (n.includes('microsoft')) s += 30;
+        if (FEMALE_VOICE_HINTS.some(h => n.includes(h))) s += 15; // tono cálido y agradable
+        if (l === 'es-co') s += 12; else if (l === 'es-mx') s += 10; else if (l === 'es-us') s += 8; else if (l === 'es-es') s += 5;
+        if (n.includes('espeak') || n.includes('compact')) s -= 40;
+        return s;
+      };
+      return voices.slice().sort((a, b) => score(b) - score(a))[0];
+    }
+
+    function stopGuideVoice() {
+      if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (err) { /* sin voz */ } }
+    }
+
+    // Habla en voz suave y clara (si el visor no tiene voz en español, simplemente no habla)
+    function speakGuide(text) {
+      if (!guideVoiceOn || !('speechSynthesis' in window)) return;
+      try {
+        if (!cachedGuideVoice) cachedGuideVoice = pickGuideVoice();
+        if (!cachedGuideVoice) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = cachedGuideVoice;
+        u.lang = cachedGuideVoice.lang;
+        u.rate = 0.92;
+        u.pitch = 1.05;
+        u.volume = 1;
+        window.speechSynthesis.speak(u);
+      } catch (err) { /* sin voz */ }
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => { cachedGuideVoice = pickGuideVoice(); };
+    }
+
+    function friendlyName() {
+      const raw = document.getElementById('subject-id').value.trim().toLowerCase();
+      return raw ? raw.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) : '';
+    }
+
+    function cancelCountdown() {
+      countdownTimers.forEach(t => clearTimeout(t));
+      countdownTimers = [];
+      if (countdownActive) stopGuideVoice();
+      countdownActive = false;
+    }
+
+    // Cuenta regresiva 3, 2, 1, ¡Ya!: con pitidos (tiempo exacto) y voz que dice cada número
+    function startCountdown(onGo) {
+      cancelCountdown();
+      countdownActive = true;
+      const posCenter = new THREE.Vector3(0, EYE_CENTER_Y, -1.5);
+      const steps = [
+        { at: 0,    title: 'INICIANDO EN 3', say: 'Tres', tone: 523.25 },
+        { at: 1000, title: 'INICIANDO EN 2', say: 'Dos',  tone: 523.25 },
+        { at: 2000, title: 'INICIANDO EN 1', say: 'Uno',  tone: 523.25 }
+      ];
+      steps.forEach(st => {
+        countdownTimers.push(setTimeout(() => {
+          updateVRBoard(st.title, 'Prepárate: mira al frente y respira', 'Estudiante: ' + getStudentName());
+          playSpatialTone(posCenter, st.tone, 0.14, 'sine');
+          speakGuide(st.say);
+        }, st.at));
+      });
+      countdownTimers.push(setTimeout(() => {
+        playSpatialTone(posCenter, 880, 0.3, 'triangle');
+        speakGuide('¡Ya!');
+        countdownActive = false;
+        countdownTimers = [];
+        onGo();
+      }, 3000));
+    }
+
+    // Si la voz va a hablar, se espera a que termine la frase antes de pasar al siguiente juego
+    function jumpDelayMs() {
+      if (!cachedGuideVoice) cachedGuideVoice = pickGuideVoice();
+      return guideVoiceOn && cachedGuideVoice ? 3800 : 2000;
+    }
+
+    function finishPhrase(kind) {
+      const nm = friendlyName();
+      const coma = nm ? `, ${nm}` : '';
+      if (kind === 'game1') speakGuide('¡Muy bien! Terminaste el juego uno. Vamos con el juego dos.');
+      else if (kind === 'game2') speakGuide('¡Genial! Terminaste el juego dos. Ahora el juego tres: escucha con atención.');
+      else if (kind === 'all') speakGuide(`¡Excelente trabajo${coma}! Completaste los tres juegos. Gracias por participar.`);
+      else if (kind === 'time') speakGuide(`Se acabó el tiempo. Gracias${coma}, por tu participación.`);
+    }
+
+    // =========================================================================
+    // ESCENA 3D Y CONSOLAS LATERALES A LA ALTURA DE LOS OJOS
+    // =========================================================================
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 80);
+    camera.position.set(0, EYE_CENTER_Y, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.xr.enabled = true;
+    document.body.appendChild(renderer.domElement);
+    document.body.appendChild(VRButton.createButton(renderer));
+
+    function createSkyDomeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0.0, '#0f172a');
+      grad.addColorStop(0.35, '#1e1b4b');
+      grad.addColorStop(0.52, '#4c1d95');
+      grad.addColorStop(0.66, '#be185d');
+      grad.addColorStop(0.75, '#f59e0b');
+      grad.addColorStop(1.0, '#1e1b4b');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    scene.add(new THREE.Mesh(
+      new THREE.SphereGeometry(42, 48, 32),
+      new THREE.MeshBasicMaterial({ map: createSkyDomeTexture(), side: THREE.BackSide })
+    ));
+
+    const hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x312e81, 1.55);
+    hemiLight.position.set(0, 12, 0);
+    scene.add(hemiLight);
+
+    const warmSun = new THREE.DirectionalLight(0xfde68a, 1.4);
+    warmSun.position.set(4, 7, 3);
+    scene.add(warmSun);
+
+    const frontGlow = new THREE.PointLight(0x38bdf8, 1.6, 12);
+    frontGlow.position.set(0, 2.2, -0.8);
+    scene.add(frontGlow);
+
+    function createWoodFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1024;
+      const g = c.getContext('2d');
+      const rad = g.createRadialGradient(512, 512, 40, 512, 512, 512);
+      rad.addColorStop(0, '#451a03');
+      rad.addColorStop(0.6, '#271206');
+      rad.addColorStop(1, '#0f172a');
+      g.fillStyle = rad;
+      g.fillRect(0, 0, 1024, 1024);
+      g.strokeStyle = 'rgba(251, 191, 36, 0.18)';
+      g.lineWidth = 3;
+      for (let r = 80; r < 500; r += 65) {
+        g.beginPath();
+        g.arc(512, 512, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.2, 6.5, 0.25, 64),
+      new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.65, metalness: 0.1 })
+    );
+    floor.position.y = -0.125;
+    scene.add(floor);
+
+    const ringOuter = new THREE.Mesh(
+      new THREE.RingGeometry(5.85, 5.98, 64),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+    );
+    ringOuter.rotation.x = -Math.PI / 2;
+    ringOuter.position.y = 0.01;
+    scene.add(ringOuter);
+
+    const partGeo = new THREE.BufferGeometry();
+    const partCount = 150;
+    const posArr = new Float32Array(partCount * 3);
+    for (let i = 0; i < partCount * 3; i += 3) {
+      posArr[i] = (Math.random() - 0.5) * 14;
+      posArr[i + 1] = 0.3 + Math.random() * 5.5;
+      posArr[i + 2] = (Math.random() - 0.5) * 14;
+    }
+    partGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    const particles = new THREE.Points(
+      partGeo,
+      new THREE.PointsMaterial({ color: 0xfde68a, size: 0.045, transparent: true, opacity: 0.7 })
+    );
+    scene.add(particles);
+
+    // =========================================================================
+    // CONSOLA DERECHA UNIFICADA (ALTURA DE LOS OJOS Y LETRERO MÁS BAJO)
+    // =========================================================================
+    const rightConsole = new THREE.Group();
+    rightConsole.position.set(1.14, 1.46, -1.66);
+    rightConsole.rotation.y = -0.34;
+    scene.add(rightConsole);
+
+    const rightBack = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 1.24, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+    );
+    rightBack.position.set(0, -0.05, -0.02);
+    rightConsole.add(rightBack);
+
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 760;
+    boardCanvas.height = 460;
+    const ctx = boardCanvas.getContext('2d');
+    const boardTex = new THREE.CanvasTexture(boardCanvas);
+
+    // Tablero ubicado cómodamente en la línea visual (no muy arriba)
+    const boardMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.86, 0.50),
+      new THREE.MeshBasicMaterial({ map: boardTex, transparent: true })
+    );
+    boardMesh.position.set(0, 0.27, 0.01);
+    rightConsole.add(boardMesh);
+
+    function wrapTextLines(context, text, maxWidth) {
+      const words = text.split(' ');
+      const lines = [];
+      let currentLine = words[0] || '';
+      for (let i = 1; i < words.length; i++) {
+        const word = words[i];
+        const width = context.measureText(currentLine + ' ' + word).width;
+        if (width < maxWidth) {
+          currentLine += ' ' + word;
+        } else {
+          lines.push(currentLine);
+          currentLine = word;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      return lines;
+    }
+
+    // Ajusta el tamaño de letra para que una línea nunca se salga del recuadro
+    function fitFont(context, text, maxWidth, startSize, weight = 'bold') {
+      let size = startSize;
+      context.font = `${weight} ${size}px sans-serif`;
+      while (size > 14 && context.measureText(text).width > maxWidth) {
+        size -= 1;
+        context.font = `${weight} ${size}px sans-serif`;
+      }
+    }
+
+    function renderSideBoard() {
+      ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+      drawRoundedBox(ctx, 6, 12, 748, 438, 24, 'rgba(9, 13, 26, 0.96)', '#fbbf24', 5);
+
+      const statusTag = sessionState === 'RUNNING' ? 'EN CURSO' : (sessionState === 'PAUSED' ? 'PAUSADO' : 'EN ESPERA');
+      const timerColor = sessionState === 'RUNNING' ? '#38bdf8' : '#fbbf24';
+
+      // Bloque de tiempo bajado para mayor comodidad visual
+      drawRoundedBox(ctx, 24, 34, 712, 68, 14, '#1e293b', timerColor, 3);
+      ctx.fillStyle = timerColor;
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`⏱️ ${formatTime(sessionTimeRemaining)}  [${statusTag}]`, 380, 78);
+
+      ctx.fillStyle = '#fbbf24';
+      fitFont(ctx, lastBoardTitle, 700, 29);
+      ctx.fillText(lastBoardTitle, 380, 148);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 27px sans-serif';
+      const wrapped = wrapTextLines(ctx, lastBoardInst, 690);
+      wrapped.slice(0, 3).forEach((line, idx) => {
+        ctx.fillText(line, 380, 202 + idx * 40);
+      });
+
+      drawRoundedBox(ctx, 24, 348, 712, 82, 14, 'rgba(16, 185, 129, 0.16)', '#34d399', 2);
+      ctx.fillStyle = '#34d399';
+      fitFont(ctx, lastBoardSub, 680, 26);
+      ctx.fillText(lastBoardSub, 380, 398);
+
+      boardTex.needsUpdate = true;
+    }
+
+    function updateVRBoard(title, instruction, subline) {
+      lastBoardTitle = title;
+      lastBoardInst = instruction;
+      lastBoardSub = subline;
+      renderSideBoard();
+    }
+
+    const menuButtons3D = [];
+
+    function paint3DButtonTexture(btnMesh, label, colorHex, fontSize) {
+      const bCanvas = btnMesh.userData.canvas;
+      const bCtx = bCanvas.getContext('2d');
+      bCtx.clearRect(0, 0, bCanvas.width, bCanvas.height);
+      drawRoundedBox(bCtx, 3, 3, bCanvas.width - 6, bCanvas.height - 6, 14, colorHex, '#fde68a', 3);
+      bCtx.fillStyle = '#ffffff';
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+      // Si el texto no cabe en el botón, se reduce la letra en lugar de cortarlo
+      // Botones de menú con letra más grande (se reduce sola si no cabe); las teclas ya tienen letra grande
+      let size = btnMesh.userData.action === 'KB_CHAR' ? fontSize : Math.min(Math.round(fontSize * 1.3), Math.round(bCanvas.height * 0.45));
+      bCtx.font = `bold ${size}px sans-serif`;
+      while (size > 12 && bCtx.measureText(label).width > bCanvas.width - 16) {
+        size -= 1;
+        bCtx.font = `bold ${size}px sans-serif`;
+      }
+      bCtx.fillText(label, bCanvas.width / 2, bCanvas.height / 2 + 2);
+      btnMesh.material.map.needsUpdate = true;
+    }
+
+    function make3DButton(parentGroup, label, width, height, x, y, z, actionCode, colorHex, fontSize = 24, keyVal = '') {
+      const bCanvas = document.createElement('canvas');
+      // Mismos píxeles por metro en ancho y alto: el texto no se estira ni se corta
+      bCanvas.width = Math.max(64, Math.round(width * 900));
+      bCanvas.height = Math.max(64, Math.round(height * 900));
+
+      const tex = new THREE.CanvasTexture(bCanvas);
+      const btn = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, 0.04),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      btn.position.set(x, y, z);
+      btn.userData = {
+        isMenuBtn: true,
+        action: actionCode,
+        keyVal: keyVal,
+        baseZ: z,
+        canvas: bCanvas,
+        fontSize: fontSize
+      };
+      paint3DButtonTexture(btn, label, colorHex, fontSize);
+      parentGroup.add(btn);
+      menuButtons3D.push(btn);
+      return btn;
+    }
+
+    // Controles dentro de VR
+    const btn3DStartPause = make3DButton(rightConsole, '▶ Iniciar Sesión', 0.40, 0.11, -0.21, -0.06, 0.01, 'START_PAUSE', '#16a34a', 23);
+    make3DButton(rightConsole, '👤 Nuevo Estudiante', 0.40, 0.11, 0.21, -0.06, 0.01, 'NEW_STUDENT', '#0284c7', 22);
+
+    make3DButton(rightConsole, '1. Fichas',   0.26, 0.10, -0.28, -0.19, 0.01, 'CARDS', '#0284c7', 23);
+    make3DButton(rightConsole, '2. Go/No-Go', 0.26, 0.10,  0.00, -0.19, 0.01, 'GONOGO', '#0d9488', 22);
+    make3DButton(rightConsole, '3. Audio 3D', 0.26, 0.10,  0.28, -0.19, 0.01, 'ACOUSTIC', '#7c3aed', 22);
+
+    make3DButton(rightConsole, 'Siguiente Ronda (+1)', 0.40, 0.10, -0.21, -0.32, 0.01, 'NEXT_LVL', '#d97706', 22);
+    make3DButton(rightConsole, 'Reiniciar (20:00)',    0.40, 0.10,  0.21, -0.32, 0.01, 'RESET_ALL', '#e11d48', 22);
+
+    make3DButton(rightConsole, 'Descargar Excel (.CSV)', 0.52, 0.11, -0.2, -0.46, 0.01, 'EXPORT_CSV', '#15803d', 25);
+
+    // (misma fila que Descargar: más abajo el suelo tapa la consola desde la altura de los ojos)
+    const btn3DVoice = make3DButton(rightConsole, '🔊 Voz: Sí', 0.28, 0.11, 0.32, -0.46, 0.01, 'VOICE_TOGGLE', '#475569', 22);
+
+    function paintVoiceButtons() {
+      paint3DButtonTexture(btn3DVoice, guideVoiceOn ? '🔊 Voz: Sí' : '🔇 Voz: No', guideVoiceOn ? '#475569' : '#7f1d1d', 22);
+      const cb = document.getElementById('guide-voice');
+      if (cb) cb.checked = guideVoiceOn;
+    }
+    window.toggleGuideVoice = function(on) {
+      guideVoiceOn = typeof on === 'boolean' ? on : !guideVoiceOn;
+      if (!guideVoiceOn) stopGuideVoice();
+      paintVoiceButtons();
+    };
+
+    function updateStartPauseButtonsUI() {
+      const btn2D = document.getElementById('btn-start-pause');
+      document.getElementById('subject-id').readOnly = isNameLocked();
+      if (sessionState === 'RUNNING') {
+        btn2D.textContent = '⏸ Pausar Sesión';
+        btn2D.style.background = '#d97706';
+        btn2D.style.borderColor = '#fbbf24';
+        paint3DButtonTexture(btn3DStartPause, '⏸ Pausar Sesión', '#d97706', 23);
+      } else if (sessionState === 'PAUSED') {
+        btn2D.textContent = '▶ Reanudar Sesión';
+        btn2D.style.background = '#16a34a';
+        btn2D.style.borderColor = '#4ade80';
+        paint3DButtonTexture(btn3DStartPause, '▶ Reanudar', '#16a34a', 23);
+      } else {
+        btn2D.textContent = '▶ Iniciar Sesión';
+        btn2D.style.background = '#16a34a';
+        btn2D.style.borderColor = '#4ade80';
+        paint3DButtonTexture(btn3DStartPause, '▶ Iniciar Sesión', '#16a34a', 23);
+      }
+    }
+
+    // --- PANEL IZQUIERDO EN 3D: REGISTRO CON TECLADO VIRTUAL DENTRO DE VR ---
+    const leftConsole = new THREE.Group();
+    leftConsole.position.set(-1.14, 1.46, -1.66);
+    leftConsole.rotation.y = 0.34;
+    scene.add(leftConsole);
+
+    const leftBack = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 1.24, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+    );
+    leftBack.position.set(0, -0.05, -0.02);
+    leftConsole.add(leftBack);
+
+    const leftScreenCanvas = document.createElement('canvas');
+    leftScreenCanvas.width = 720; leftScreenCanvas.height = 380;
+    const lCtx = leftScreenCanvas.getContext('2d');
+    const leftScreenTex = new THREE.CanvasTexture(leftScreenCanvas);
+
+    const leftScreenMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.84, 0.44),
+      new THREE.MeshBasicMaterial({ map: leftScreenTex, transparent: true })
+    );
+    leftScreenMesh.position.set(0, 0.31, 0.01);
+    leftConsole.add(leftScreenMesh);
+
+    const kbRows = [
+      ['1','2','3','4','5','6','7','8','9','0'],
+      ['Q','W','E','R','T','Y','U','I','O','P'],
+      ['A','S','D','F','G','H','J','K','L','Ñ'],
+      ['Z','X','C','V','B','N','M','-', '_', '.']
+    ];
+    const keyW = 0.076;
+    const keyH = 0.082;
+    const startY = 0.01;
+
+    kbRows.forEach((rowKeys, rIdx) => {
+      rowKeys.forEach((char, cIdx) => {
+        const kx = (cIdx - 4.5) * (keyW + 0.008);
+        const ky = startY - rIdx * (keyH + 0.010);
+        make3DButton(leftConsole, char, keyW, keyH, kx, ky, 0.01, 'KB_CHAR', '#1e293b', 36, char);
+      });
+    });
+
+    const bottomY = startY - 4 * (keyH + 0.010);
+    make3DButton(leftConsole, 'LIMPIAR', 0.24, 0.085, -0.29, bottomY, 0.01, 'KB_CLEAR', '#be123c', 24);
+    make3DButton(leftConsole, 'ESPACIO', 0.30, 0.085,  0.00, bottomY, 0.01, 'KB_SPACE', '#334155', 24);
+    make3DButton(leftConsole, '⌫ BORRAR', 0.24, 0.085, 0.29, bottomY, 0.01, 'KB_BACK', '#b45309', 24);
+
+    const hasSpeechSupport = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (hasSpeechSupport) {
+      make3DButton(leftConsole, '🎙️ Dictar Nombre por Voz', 0.82, 0.085, 0, bottomY - 0.10, 0.01, 'VOICE_NAME', '#0284c7', 24);
+    }
+
+    function startVoiceDictation() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return;
+      const recognition = new SpeechRec();
+      recognition.lang = 'es-CO';
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.toUpperCase();
+        setStudentName(transcript.slice(0, MAX_NAME_LENGTH));
+        playFeedbackSound(true);
+        updateVRBoard('NOMBRE REGISTRADO', getStudentName(), 'Si está mal, usa LIMPIAR y el teclado');
+      };
+      // Sin permiso de micrófono o sin voz detectada: se avisa en vez de quedarse "escuchando" para siempre
+      recognition.onerror = () => {
+        updateVRBoard('NO SE PUDO ESCUCHAR', 'Revisa el permiso del micrófono o usa el teclado', 'Luego toca "Iniciar Sesión"');
+      };
+      try {
+        recognition.start();
+        updateVRBoard('ESCUCHANDO NOMBRE...', 'Di en voz alta el nombre del estudiante', 'Luego toca "Iniciar Sesión"');
+      } catch (err) {
+        updateVRBoard('NO SE PUDO ESCUCHAR', 'Usa el teclado para escribir el nombre', 'Luego toca "Iniciar Sesión"');
+      }
+    }
+
+    function updateLeftVRPanel(protoTitle, ruleDesc, stats) {
+      const rawInput = document.getElementById('subject-id').value;
+      const displayField = rawInput ? `${rawInput}_` : 'ESCRIBE TU NOMBRE AQUÍ_';
+
+      lCtx.clearRect(0, 0, 720, 380);
+      drawRoundedBox(lCtx, 4, 4, 712, 372, 20, 'rgba(15, 23, 42, 0.96)', '#fbbf24', 4);
+      
+      lCtx.fillStyle = '#fbbf24';
+      lCtx.font = 'bold 24px sans-serif';
+      lCtx.textAlign = 'left';
+      const cloudTxt = cloudStatusText();
+      fitFont(lCtx, `REGISTRO EN VR  |  Bloques guardados: ${sessionLogs.length}${cloudTxt ? '  |  ' + cloudTxt : ''}`, 670, 24);
+      lCtx.fillText(`REGISTRO EN VR  |  Bloques guardados: ${sessionLogs.length}${cloudTxt ? '  |  ' + cloudTxt : ''}`, 26, 42);
+
+      drawRoundedBox(lCtx, 22, 58, 676, 62, 12, '#090d1a', rawInput ? '#34d399' : '#38bdf8', 3);
+      lCtx.fillStyle = rawInput ? '#ffffff' : '#94a3b8';
+      fitFont(lCtx, displayField, 636, 28);
+      lCtx.fillText(displayField, 40, 99);
+
+      lCtx.fillStyle = '#34d399';
+      const protoLine = `${protoTitle} — Ronda ${currentLevel} de ${MAX_ROUNDS_PER_GAME}`;
+      fitFont(lCtx, protoLine, 670, 22);
+      lCtx.fillText(protoLine, 26, 162);
+
+      lCtx.fillStyle = '#e2e8f0';
+      fitFont(lCtx, ruleDesc, 670, 20, 'normal');
+      lCtx.fillText(ruleDesc, 26, 200);
+
+      lCtx.fillStyle = '#fde68a';
+      const statsLine = `Aciertos: ${correctTrials}   |   TR Medio: ${stats.mean || '--'} ms (SD: ±${stats.sd || '--'})`;
+      fitFont(lCtx, statsLine, 670, 21);
+      lCtx.fillText(statsLine, 26, 245);
+
+      lCtx.fillStyle = '#fb7185';
+      const errLine = `Errores Comisión: ${commissionErrors}   |   Omisión: ${omissionErrors}`;
+      fitFont(lCtx, errLine, 670, 21);
+      lCtx.fillText(errLine, 26, 288);
+
+      lCtx.fillStyle = '#94a3b8';
+      const hintLine = isNameLocked()
+        ? 'Nombre bloqueado en sesión (usa "Nuevo Estudiante" para otra persona)'
+        : 'Apunta con el láser al teclado inferior para escribir tu nombre:';
+      fitFont(lCtx, hintLine, 670, 19, 'normal');
+      lCtx.fillText(hintLine, 26, 342);
+
+      leftScreenTex.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // TEXTURAS DE FICHAS E ICONOS
+    // =========================================================================
+    const SYMBOLS = [
+      { id: 'HEART',  name: 'Corazón',  bg: '#ffe4e6', border: '#e11d48', freq: 523.25 },
+      { id: 'STAR',   name: 'Estrella', bg: '#fef3c7', border: '#d97706', freq: 587.33 },
+      { id: 'MOON',   name: 'Luna',     bg: '#e0e7ff', border: '#4f46e5', freq: 659.25 },
+      { id: 'CLOVER', name: 'Trébol',   bg: '#dcfce7', border: '#16a34a', freq: 392.00 },
+      { id: 'GEM',    name: 'Diamante', bg: '#f3e8ff', border: '#9333ea', freq: 440.00 },
+      { id: 'BOLT',   name: 'Rayo',     bg: '#cffafe', border: '#0891b2', freq: 783.99 }
+    ];
+
+    function makeCardBackTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      drawRoundedBox(g, 8, 8, 240, 240, 28, '#1e293b', '#fbbf24', 8);
+      g.fillStyle = '#fbbf24';
+      g.font = 'bold 96px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('?', 128, 130);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makeSymbolTexture(symbolObj) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      drawRoundedBox(g, 8, 8, 240, 240, 28, symbolObj.bg, symbolObj.border, 10);
+      drawVectorIcon(g, symbolObj.id, 128, 108, 72, symbolObj.border);
+      g.fillStyle = symbolObj.border;
+      g.font = 'bold 26px sans-serif';
+      g.textAlign = 'center';
+      g.fillText(symbolObj.name.toUpperCase(), 128, 214);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makeGoNoGoTexture(type) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      if (type === 'GO') {
+        drawRoundedBox(g, 8, 8, 240, 240, 30, '#10b981', '#ffffff', 10);
+        g.beginPath();
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 18;
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        g.moveTo(75, 118); g.lineTo(112, 155); g.lineTo(182, 78);
+        g.stroke();
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 28px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('¡TOCAR!', 128, 214);
+      } else if (type === 'NOGO') {
+        drawRoundedBox(g, 8, 8, 240, 240, 30, '#f43f5e', '#ffffff', 10);
+        g.beginPath();
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 18;
+        g.lineCap = 'round';
+        g.moveTo(82, 72); g.lineTo(174, 164);
+        g.moveTo(174, 72); g.lineTo(82, 164);
+        g.stroke();
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 28px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('¡FRENAR!', 128, 214);
+      } else {
+        drawRoundedBox(g, 8, 8, 240, 240, 30, '#1e293b', '#64748b', 6);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const texCardBack = makeCardBackTexture();
+    const texGo = makeGoNoGoTexture('GO');
+    const texNoGo = makeGoNoGoTexture('NOGO');
+    const texNeutral = makeGoNoGoTexture('NEUTRAL');
+
+    const symbolTexturesMap = {};
+    SYMBOLS.forEach(s => { symbolTexturesMap[s.id] = makeSymbolTexture(s); });
+
+    // =========================================================================
+    // MOTOR DE LAS 3 PRUEBAS (CENTRADAS A LA ALTURA DE LOS OJOS)
+    // =========================================================================
+    const stageGroup = new THREE.Group();
+    scene.add(stageGroup);
+
+    // Altura de ojos: el escenario y las consolas se ajustan a quien tenga las gafas (de pie, sentado o más bajo)
+    let eyeOffset = 0;
+    let eyeCalibrationPending = false;
+    const headTmp = new THREE.Vector3();
+    function applyEyeHeight(headY) {
+      eyeOffset = Math.max(-0.6, Math.min(0.35, headY - EYE_CENTER_Y));
+      stageGroup.position.y = eyeOffset;
+      rightConsole.position.y = 1.46 + eyeOffset;
+      leftConsole.position.y = 1.46 + eyeOffset;
+    }
+    renderer.xr.addEventListener('sessionstart', () => { eyeCalibrationPending = true; });
+    renderer.xr.addEventListener('sessionend', () => { eyeCalibrationPending = false; applyEyeHeight(EYE_CENTER_Y); });
+
+    let activeObjects = [];
+    let currentProtocol = 'CARDS';
+    let currentLevel = 1;
+    let maxLevelReached = 1;
+    let acceptingInput = false;
+    let timers = [];
+
+    let reactionTimes = [];
+    let stimulusOnsetTime = 0;
+    let commissionErrors = 0;
+    let omissionErrors = 0;
+    let correctTrials = 0;
+
+    let matchTargetCount = 2;
+    let flippedCards = [];
+    let matchedGroupsCount = 0;
+    let totalGroupsInRound = 0;
+
+    let activeGoNoGoIndex = -1;
+    let isNoGoStimulus = false;
+    let goNoGoTrialsInRound = 0;
+
+    let acousticSequence = [];
+    let acousticUserStep = 0;
+
+    function clearTimers() {
+      timers.forEach(t => clearTimeout(t));
+      timers = [];
+    }
+
+    function clearStageObjects() {
+      while (stageGroup.children.length > 0) {
+        const obj = stageGroup.children[0];
+        obj.traverse((child) => {
+          if (child.isMesh) {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+              if (Array.isArray(child.material)) {
+                child.material.forEach(m => m.dispose());
+              } else {
+                child.material.dispose();
+              }
+            }
+          }
+        });
+        stageGroup.remove(obj);
+      }
+      activeObjects = [];
+    }
+
+    function showReadyStandbyScreen() {
+      clearTimers();
+      clearStageObjects();
+      acceptingInput = false;
+      updateVRBoard(
+        'BIENVENIDO AL LABORATORIO VR',
+        '1. Escribe tu nombre en el teclado izquierdo',
+        '2. Toca "▶ Iniciar Sesión" aquí abajo'
+      );
+      window.syncAllHUDs();
+    }
+
+    window.toggleSessionStartPause = function() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      // Si ya hay cuenta regresiva en marcha, tocar de nuevo la cancela
+      if (countdownActive) {
+        cancelCountdown();
+        updateStartPauseButtonsUI();
+        updateVRBoard('CUENTA ATRÁS CANCELADA', 'Toca el botón verde cuando estés listo', 'Estudiante: ' + getStudentName());
+        return;
+      }
+
+      if (sessionState === 'IDLE' || sessionState === 'FINISHED') {
+        if (!hasStudentName()) { warnNameNeeded(); return; }
+        eyeCalibrationPending = true; // ajusta la altura de las fichas a los ojos de quien va a jugar
+        startCountdown(beginSession);
+      } else if (sessionState === 'RUNNING') {
+        sessionState = 'PAUSED';
+        acceptingInput = false;
+        clearTimers();
+        updateStartPauseButtonsUI();
+        updateVRBoard(
+          'SESIÓN EN PAUSA',
+          'El tiempo de 20 minutos está detenido',
+          'Toca "▶ Reanudar" para continuar la ronda'
+        );
+        window.syncAllHUDs();
+      } else if (sessionState === 'PAUSED') {
+        startCountdown(() => {
+          sessionState = 'RUNNING';
+          updateStartPauseButtonsUI();
+          launchActiveProtocolRound();
+        });
+      }
+    };
+
+    // Arranque real de la sesión (se llama al terminar la cuenta regresiva)
+    function beginSession() {
+      {
+        if (sessionState === 'FINISHED') {
+          // Nueva sesión completa: vuelve al Juego 1 con todo en cero
+          if (hasUnsavedData()) window.saveCurrentBlockToLog('NuevaSesion');
+          sessionTimeRemaining = TOTAL_SESSION_SECONDS;
+          pendingProtocol = null;
+          lastSavedSig = '';
+          currentProtocol = 'CARDS';
+          currentLevel = 1;
+          maxLevelReached = 1;
+          reactionTimes = [];
+          commissionErrors = 0;
+          omissionErrors = 0;
+          correctTrials = 0;
+          document.querySelectorAll('#clinical-hud .btn-group button').forEach(b => b.classList.remove('active'));
+          document.getElementById('btn-cards').classList.add('active');
+        }
+        sessionState = 'RUNNING';
+        updateStartPauseButtonsUI();
+        launchActiveProtocolRound();
+      }
+    }
+
+    window.prepareNewStudent = function() {
+      cancelCountdown();
+      if (hasUnsavedData()) {
+        window.saveCurrentBlockToLog('CambioEstudiante');
+      }
+      clearTimers();
+      clearStageObjects();
+      pendingProtocol = null;
+      lastSavedSig = '';
+      acceptingInput = false;
+      sessionState = 'IDLE';
+      sessionTimeRemaining = TOTAL_SESSION_SECONDS;
+      currentProtocol = 'CARDS';
+      currentLevel = 1;
+      maxLevelReached = 1;
+      reactionTimes = [];
+      commissionErrors = 0;
+      omissionErrors = 0;
+      correctTrials = 0;
+
+      document.querySelectorAll('#clinical-hud .btn-group button').forEach(b => b.classList.remove('active'));
+      document.getElementById('btn-cards').classList.add('active');
+      setStudentName('');
+      updateStartPauseButtonsUI();
+      showReadyStandbyScreen();
+    };
+
+    // Juego al que se pasará tras el aviso "JUEGO COMPLETADO" (si se pausa en esos 2 s, al reanudar se continúa ahí)
+    let pendingProtocol = null;
+
+    function launchActiveProtocolRound() {
+      if (pendingProtocol) {
+        window.switchProtocol(pendingProtocol, true);
+        return;
+      }
+      if (currentProtocol === 'CARDS') startCardsProtocol();
+      else if (currentProtocol === 'GONOGO') startGoNoGoProtocol();
+      else if (currentProtocol === 'ACOUSTIC') startAcousticProtocol();
+    }
+
+    function advanceToNextGame(razon = '6RondasCompletadas') {
+      clearTimers();
+      acceptingInput = false;
+      window.saveCurrentBlockToLog(razon);
+
+      if (currentProtocol === 'CARDS') {
+        updateVRBoard(
+          '¡JUEGO 1 COMPLETADO!',
+          'Pasando al Juego 2: Go / No-Go con Iconos...',
+          `Datos guardados (${getStudentName()})`
+        );
+        finishPhrase('game1');
+        pendingProtocol = 'GONOGO';
+        timers.push(setTimeout(() => window.switchProtocol('GONOGO', true), jumpDelayMs()));
+      } else if (currentProtocol === 'GONOGO') {
+        updateVRBoard(
+          '¡JUEGO 2 COMPLETADO!',
+          'Pasando al Juego 3: Radar Acústico 3D Ágil...',
+          `Datos guardados (${getStudentName()})`
+        );
+        finishPhrase('game2');
+        pendingProtocol = 'ACOUSTIC';
+        timers.push(setTimeout(() => window.switchProtocol('ACOUSTIC', true), jumpDelayMs()));
+      } else {
+        sessionState = 'FINISHED';
+        updateStartPauseButtonsUI();
+        clearStageObjects();
+        updateVRBoard(
+          '¡3 JUEGOS COMPLETADOS!',
+          `Evaluación terminada para ${getStudentName()}`,
+          'Toca "Descargar Excel (.CSV)" o "Nuevo Estudiante"'
+        );
+        finishPhrase('all');
+      }
+    }
+
+    window.syncAllHUDs = function() {
+      const hud = document.getElementById('hud-metrics');
+      const stats = calculateRTStats(reactionTimes);
+      let protoTitle = '1. Fichas de Memoria';
+      let ruleDesc = `Ronda ${currentLevel}/${MAX_ROUNDS_PER_GAME}: Buscar ${matchTargetCount} iguales`;
+
+      if (currentProtocol === 'GONOGO') {
+        protoTitle = '2. Go / No-Go Iconos';
+        const windowMs = Math.max(540, 1150 - (currentLevel - 1) * 110);
+        ruleDesc = `Ronda ${currentLevel}/${MAX_ROUNDS_PER_GAME} (${windowMs} ms)`;
+      } else if (currentProtocol === 'ACOUSTIC') {
+        protoTitle = '3. Radar Acústico 3D';
+        const seqLen = currentLevel + 1;
+        ruleDesc = `Ronda ${currentLevel}/${MAX_ROUNDS_PER_GAME}: ${seqLen} sonidos ágiles`;
+      }
+
+      const stateLabel = sessionState === 'RUNNING' ? 'En curso' : (sessionState === 'PAUSED' ? 'Pausado' : 'En espera');
+
+      hud.innerHTML = `
+        <b>Estudiante:</b> ${escapeHtml(getStudentName())} <i>(${stateLabel})</i><br>
+        <b>Prueba:</b> ${protoTitle} (⏱️ Global: ${formatTime(sessionTimeRemaining)})<br>
+        <b>Progreso:</b> ${ruleDesc} | <b>Aciertos:</b> ${correctTrials}<br>
+        <b>TR Medio:</b> ${stats.mean || '--'} ms <i>(SD: ±${stats.sd || '--'} ms)</i><br>
+        <b>Errores Comisión:</b> ${commissionErrors} | <b>Omisión:</b> ${omissionErrors}
+      `;
+      document.getElementById('record-count').textContent = sessionLogs.length;
+      updateLeftVRPanel(protoTitle, ruleDesc, stats);
+    };
+
+    // --- JUEGO 1: FICHAS DE MEMORIA (A LA ALTURA DE LOS OJOS) ---
+    function getCardsLevelConfig(lvl) {
+      if (lvl === 1) return { matchN: 2, groups: 3, cols: 3, rows: 2, label: 'PARES (2 Iguales)' };
+      if (lvl === 2) return { matchN: 2, groups: 4, cols: 4, rows: 2, label: 'PARES (2 Iguales)' };
+      if (lvl === 3) return { matchN: 3, groups: 3, cols: 3, rows: 3, label: 'TRÍOS (3 Iguales)' };
+      if (lvl === 4) return { matchN: 3, groups: 4, cols: 4, rows: 3, label: 'TRÍOS (3 Iguales)' };
+      if (lvl === 5) return { matchN: 4, groups: 3, cols: 4, rows: 3, label: 'CUARTETOS (4 Iguales)' };
+      return { matchN: 4, groups: 4, cols: 4, rows: 4, label: 'CUARTETOS (4 Iguales)' };
+    }
+
+    function startCardsProtocol() {
+      if (sessionState !== 'RUNNING') {
+        showReadyStandbyScreen();
+        return;
+      }
+      if (currentLevel > MAX_ROUNDS_PER_GAME) {
+        advanceToNextGame('6RondasCompletadas');
+        return;
+      }
+      clearTimers();
+      clearStageObjects();
+      acceptingInput = false;
+      flippedCards = [];
+      matchedGroupsCount = 0;
+
+      const cfg = getCardsLevelConfig(currentLevel);
+      matchTargetCount = cfg.matchN;
+      totalGroupsInRound = cfg.groups;
+
+      const deck = [];
+      for (let g = 0; g < cfg.groups; g++) {
+        const sym = SYMBOLS[g % SYMBOLS.length];
+        for (let k = 0; k < cfg.matchN; k++) deck.push(sym);
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+
+      const cardWidth = cfg.rows === 4 ? 0.23 : 0.28;
+      const cardHeight = cfg.rows === 4 ? 0.23 : 0.28;
+      const spacingX = cardWidth + 0.065;
+      const spacingY = cardHeight + 0.055;
+
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3 });
+      const backMat = new THREE.MeshBasicMaterial({ map: texCardBack });
+
+      deck.forEach((symObj, idx) => {
+        const row = Math.floor(idx / cfg.cols);
+        const col = idx % cfg.cols;
+        const frontMat = new THREE.MeshBasicMaterial({ map: symbolTexturesMap[symObj.id] });
+        const materials = [sideMat, sideMat, sideMat, sideMat, backMat, frontMat];
+        const cardMesh = new THREE.Mesh(new THREE.BoxGeometry(cardWidth, cardHeight, 0.035), materials);
+
+        const x = (col - (cfg.cols - 1) / 2) * spacingX;
+        const y = EYE_CENTER_Y + ((cfg.rows - 1) / 2 - row) * spacingY;
+        const z = -1.95 + Math.abs(x) * 0.08;
+
+        cardMesh.position.set(x, y, z);
+        cardMesh.rotation.y = Math.PI;
+        cardMesh.userData = {
+          index: idx, symbolId: symObj.id, symbolFreq: symObj.freq,
+          isFlipped: true, isMatched: false, targetRotY: Math.PI, basePos: cardMesh.position.clone()
+        };
+        stageGroup.add(cardMesh);
+        activeObjects.push(cardMesh);
+      });
+
+      const previewTime = 2000 + cfg.groups * 300;
+      updateVRBoard(
+        `1. FICHAS — RONDA ${currentLevel} DE ${MAX_ROUNDS_PER_GAME}`,
+        `Memoriza los ${cfg.label} (${(previewTime/1000).toFixed(1)}s)...`,
+        `Estudiante: ${getStudentName()}`
+      );
+      window.syncAllHUDs();
+
+      timers.push(setTimeout(() => {
+        if (sessionState !== 'RUNNING') return;
+        activeObjects.forEach(card => {
+          card.userData.isFlipped = false;
+          card.userData.targetRotY = 0;
+        });
+        acceptingInput = true;
+        stimulusOnsetTime = performance.now();
+        updateVRBoard(
+          `1. FICHAS — RONDA ${currentLevel} DE ${MAX_ROUNDS_PER_GAME}`,
+          `Encuentra ${cfg.matchN} fichas iguales seguidas`,
+          `Grupos: 0 de ${totalGroupsInRound}`
+        );
+      }, previewTime));
+    }
+
+    function handleCardClick(cardMesh) {
+      if (!acceptingInput || sessionState !== 'RUNNING') return;
+      const data = cardMesh.userData;
+      if (data.isFlipped || data.isMatched) return;
+
+      const rt = Math.round(performance.now() - stimulusOnsetTime);
+      reactionTimes.push(rt);
+      stimulusOnsetTime = performance.now();
+
+      data.isFlipped = true;
+      data.targetRotY = Math.PI;
+      flippedCards.push(cardMesh);
+      playSpatialTone(cardMesh.position, data.symbolFreq, 0.3, 'triangle');
+
+      const firstSymbol = flippedCards[0].userData.symbolId;
+      const allSameSoFar = flippedCards.every(c => c.userData.symbolId === firstSymbol);
+
+      if (!allSameSoFar) {
+        acceptingInput = false;
+        commissionErrors++;
+        playFeedbackSound(false);
+        window.syncAllHUDs();
+        updateVRBoard('¡SÍMBOLOS DIFERENTES!', `Reúne ${matchTargetCount} fichas iguales`, `Grupos: ${matchedGroupsCount}/${totalGroupsInRound}`);
+        timers.push(setTimeout(() => {
+          if (sessionState !== 'RUNNING') return;
+          flippedCards.forEach(c => { c.userData.isFlipped = false; c.userData.targetRotY = 0; });
+          flippedCards = [];
+          acceptingInput = true;
+          stimulusOnsetTime = performance.now();
+        }, 1000));
+      } else {
+        if (flippedCards.length === matchTargetCount) {
+          flippedCards.forEach(c => { c.userData.isMatched = true; c.scale.setScalar(1.08); });
+          flippedCards = [];
+          matchedGroupsCount++;
+          correctTrials++;
+          playFeedbackSound(true);
+          window.syncAllHUDs();
+
+          if (matchedGroupsCount === totalGroupsInRound) {
+            acceptingInput = false;
+            if (currentLevel >= MAX_ROUNDS_PER_GAME) {
+              advanceToNextGame('6RondasCompletadas');
+            } else {
+              currentLevel++;
+              if (currentLevel > maxLevelReached) maxLevelReached = currentLevel;
+              window.syncAllHUDs();
+              updateVRBoard(`¡RONDA SUPERADA!`, `Pasando a Ronda ${currentLevel} de ${MAX_ROUNDS_PER_GAME}...`, `TR Medio: ${calculateRTStats(reactionTimes).mean} ms`);
+              timers.push(setTimeout(startCardsProtocol, 1500));
+            }
+          } else {
+            updateVRBoard(`¡GRUPO ENCONTRADO!`, `Sigue buscando los grupos restantes`, `Grupos: ${matchedGroupsCount} de ${totalGroupsInRound}`);
+          }
+        } else {
+          const faltan = matchTargetCount - flippedCards.length;
+          updateVRBoard(`¡BIEN! FALTA(N) ${faltan}`, `Abre otra ficha con ese mismo símbolo`, `Grupos: ${matchedGroupsCount} de ${totalGroupsInRound}`);
+        }
+      }
+    }
+
+    // --- JUEGO 2: GO / NO-GO (A LA ALTURA DE LOS OJOS) ---
+    function startGoNoGoProtocol() {
+      if (sessionState !== 'RUNNING') {
+        showReadyStandbyScreen();
+        return;
+      }
+      if (currentLevel > MAX_ROUNDS_PER_GAME) {
+        advanceToNextGame('6RondasCompletadas');
+        return;
+      }
+      clearTimers();
+      clearStageObjects();
+      acceptingInput = false;
+      goNoGoTrialsInRound = 6;
+
+      const colX = [-0.44, 0.0, 0.44];
+      const rowY = [EYE_CENTER_Y + 0.34, EYE_CENTER_Y, EYE_CENTER_Y - 0.34];
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const idx = r * 3 + c;
+          const tile = new THREE.Mesh(
+            new THREE.BoxGeometry(0.27, 0.27, 0.04),
+            new THREE.MeshBasicMaterial({ map: texNeutral })
+          );
+          tile.position.set(colX[c], rowY[r], -1.95 + Math.abs(c - 1) * 0.10);
+          tile.userData = { index: idx, basePos: tile.position.clone() };
+          stageGroup.add(tile);
+          activeObjects.push(tile);
+        }
+      }
+      updateVRBoard(
+        `2. GO / NO-GO — RONDA ${currentLevel} DE ${MAX_ROUNDS_PER_GAME}`,
+        'Toca CHECK VERDE (✔). ¡Frena en EQUIS ROJA (✖)!',
+        `Estímulos restantes: ${goNoGoTrialsInRound}`
+      );
+      window.syncAllHUDs();
+      timers.push(setTimeout(spawnGoNoGoIcon, 1200));
+    }
+
+    function spawnGoNoGoIcon() {
+      if (sessionState !== 'RUNNING') return;
+      activeObjects.forEach(t => { t.material.map = texNeutral; t.material.needsUpdate = true; t.scale.setScalar(1.0); });
+
+      if (goNoGoTrialsInRound <= 0) {
+        acceptingInput = false;
+        if (currentLevel >= MAX_ROUNDS_PER_GAME) {
+          advanceToNextGame('6RondasCompletadas');
+        } else {
+          currentLevel++;
+          if (currentLevel > maxLevelReached) maxLevelReached = currentLevel;
+          window.syncAllHUDs();
+          updateVRBoard(`¡RONDA COMPLETADA!`, `Subiendo velocidad a Ronda ${currentLevel} de ${MAX_ROUNDS_PER_GAME}...`, `TR Medio: ${calculateRTStats(reactionTimes).mean || '--'} ms`);
+          timers.push(setTimeout(startGoNoGoProtocol, 1500));
+        }
+        return;
+      }
+
+      goNoGoTrialsInRound--;
+      activeGoNoGoIndex = Math.floor(Math.random() * 9);
+      isNoGoStimulus = Math.random() < 0.30;
+
+      const tile = activeObjects[activeGoNoGoIndex];
+      if (isNoGoStimulus) {
+        tile.material.map = texNoGo;
+        playSpatialTone(tile.position, 175, 0.32, 'sawtooth');
+      } else {
+        tile.material.map = texGo;
+        playSpatialTone(tile.position, 660, 0.28, 'sine');
+      }
+      tile.material.needsUpdate = true;
+      tile.scale.setScalar(1.14);
+      acceptingInput = true;
+      stimulusOnsetTime = performance.now();
+
+      const timeWindowMs = Math.max(540, 1150 - (currentLevel - 1) * 110);
+      timers.push(setTimeout(() => {
+        if (acceptingInput && sessionState === 'RUNNING') {
+          acceptingInput = false;
+          if (!isNoGoStimulus) omissionErrors++; else correctTrials++;
+          activeGoNoGoIndex = -1;
+          window.syncAllHUDs();
+          timers.push(setTimeout(spawnGoNoGoIcon, 400));
+        }
+      }, timeWindowMs));
+    }
+
+    function handleGoNoGoClick(tileMesh) {
+      if (!acceptingInput || sessionState !== 'RUNNING') return;
+      if (tileMesh.userData.index !== activeGoNoGoIndex) return;
+      acceptingInput = false;
+      clearTimers();
+      const rt = Math.round(performance.now() - stimulusOnsetTime);
+
+      if (isNoGoStimulus) {
+        commissionErrors++;
+        playFeedbackSound(false);
+        updateVRBoard('¡ERROR DE COMISIÓN!', 'Debías frenar ante la Equis Roja', `Ronda ${currentLevel}/${MAX_ROUNDS_PER_GAME}`);
+      } else {
+        reactionTimes.push(rt);
+        correctTrials++;
+        updateVRBoard(`¡ACIERTO RÁPIDO! — ${rt} ms`, 'Excelente control visomotor', `Ronda ${currentLevel}/${MAX_ROUNDS_PER_GAME}`);
+      }
+      activeGoNoGoIndex = -1;
+      window.syncAllHUDs();
+      timers.push(setTimeout(spawnGoNoGoIcon, 480));
+    }
+
+    // --- JUEGO 3: RADAR ACÚSTICO 3D ÁGIL (A LA ALTURA DE LOS OJOS) ---
+    function startAcousticProtocol() {
+      if (sessionState !== 'RUNNING') {
+        showReadyStandbyScreen();
+        return;
+      }
+      if (currentLevel > MAX_ROUNDS_PER_GAME) {
+        advanceToNextGame('6RondasCompletadas');
+        return;
+      }
+      clearTimers();
+      clearStageObjects();
+      acceptingInput = false;
+
+      const colX = [-0.50, 0.0, 0.50];
+      const rowY = [EYE_CENTER_Y + 0.34, EYE_CENTER_Y, EYE_CENTER_Y - 0.34];
+
+      const coreGeo = new THREE.SphereGeometry(0.095, 32, 32);
+      const outerRingGeo = new THREE.TorusGeometry(0.135, 0.011, 16, 48);
+      const innerRingGeo = new THREE.TorusGeometry(0.112, 0.008, 16, 48);
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const idx = r * 3 + c;
+          const coreMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.85, roughness: 0.15, metalness: 0.1 });
+          const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+
+          const ringMat1 = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.3 });
+          const ring1 = new THREE.Mesh(outerRingGeo, ringMat1);
+          ring1.rotation.x = Math.PI / 3;
+          coreMesh.add(ring1);
+
+          const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+          const ring2 = new THREE.Mesh(innerRingGeo, ringMat2);
+          ring2.rotation.y = Math.PI / 3;
+          coreMesh.add(ring2);
+
+          coreMesh.position.set(colX[c], rowY[r], -1.95 + Math.abs(c - 1) * 0.15);
+          coreMesh.userData = { index: idx, basePos: coreMesh.position.clone(), ring1, ring2 };
+          stageGroup.add(coreMesh);
+          activeObjects.push(coreMesh);
+        }
+      }
+
+      runAcousticCalibration();
+    }
+
+    function runAcousticCalibration() {
+      if (sessionState !== 'RUNNING') return;
+      updateVRBoard(
+        'CALIBRANDO TONOS (1.5 SEG)...',
+        'Escucha: Arriba = Agudo   |   Medio = Plano   |   Abajo = Grave',
+        'Prepárate para responder con agilidad'
+      );
+
+      timers.push(setTimeout(() => {
+        if (sessionState !== 'RUNNING') return;
+        [0, 1, 2].forEach(i => setOrbVisualState(activeObjects[i], 'REVEAL'));
+        playRadarSignaturePulse(activeObjects[1].position, 1);
+      }, 200));
+
+      timers.push(setTimeout(() => {
+        if (sessionState !== 'RUNNING') return;
+        [0, 1, 2].forEach(i => setOrbVisualState(activeObjects[i], 'IDLE'));
+        [3, 4, 5].forEach(i => setOrbVisualState(activeObjects[i], 'REVEAL'));
+        playRadarSignaturePulse(activeObjects[4].position, 4);
+      }, 750));
+
+      timers.push(setTimeout(() => {
+        if (sessionState !== 'RUNNING') return;
+        [3, 4, 5].forEach(i => setOrbVisualState(activeObjects[i], 'IDLE'));
+        [6, 7, 8].forEach(i => setOrbVisualState(activeObjects[i], 'REVEAL'));
+        playRadarSignaturePulse(activeObjects[7].position, 7);
+      }, 1300));
+
+      timers.push(setTimeout(() => {
+        if (sessionState !== 'RUNNING') return;
+        [6, 7, 8].forEach(i => setOrbVisualState(activeObjects[i], 'IDLE'));
+        launchAcousticRound();
+      }, 1950));
+    }
+
+    function setOrbVisualState(orbMesh, state) {
+      if (!orbMesh) return;
+      if (state === 'IDLE') {
+        orbMesh.material.color.setHex(0x38bdf8); orbMesh.material.emissive.setHex(0x0369a1); orbMesh.scale.setScalar(1.0);
+      } else if (state === 'CORRECT') {
+        orbMesh.material.color.setHex(0x34d399); orbMesh.material.emissive.setHex(0x059669); orbMesh.scale.setScalar(1.22);
+      } else if (state === 'WRONG') {
+        orbMesh.material.color.setHex(0xf43f5e); orbMesh.material.emissive.setHex(0xbe123c); orbMesh.scale.setScalar(1.18);
+      } else if (state === 'REVEAL') {
+        orbMesh.material.color.setHex(0xfbbf24); orbMesh.material.emissive.setHex(0xd97706); orbMesh.scale.setScalar(1.28);
+      }
+    }
+
+    function launchAcousticRound() {
+      if (sessionState !== 'RUNNING') return;
+      if (currentLevel > MAX_ROUNDS_PER_GAME) {
+        advanceToNextGame('6RondasCompletadas');
+        return;
+      }
+      acceptingInput = false;
+      acousticUserStep = 0;
+      acousticSequence = [];
+      activeObjects.forEach(orb => setOrbVisualState(orb, 'IDLE'));
+
+      const seqLength = currentLevel + 1;
+      for (let i = 0; i < seqLength; i++) {
+        let nextIdx;
+        do { nextIdx = Math.floor(Math.random() * 9); } while (acousticSequence[acousticSequence.length - 1] === nextIdx);
+        acousticSequence.push(nextIdx);
+      }
+      updateVRBoard(
+        `3. RADAR ÁGIL — RONDA ${currentLevel}/${MAX_ROUNDS_PER_GAME}`,
+        `¡Atento! Ráfaga rápida de ${seqLength} sonidos (Agudo/Medio/Grave)`,
+        'Localización binaural HRTF'
+      );
+      window.syncAllHUDs();
+
+      const intervalMs = Math.max(380, 620 - currentLevel * 40);
+      acousticSequence.forEach((nodeIdx, step) => {
+        timers.push(setTimeout(() => {
+          if (sessionState !== 'RUNNING') return;
+          const orb = activeObjects[nodeIdx];
+          playRadarSignaturePulse(orb.position, nodeIdx);
+          ringOuter.material.color.setHex(0x38bdf8);
+          timers.push(setTimeout(() => ringOuter.material.color.setHex(0xfbbf24), 180));
+
+          if (step === acousticSequence.length - 1) {
+            timers.push(setTimeout(() => {
+              if (sessionState !== 'RUNNING') return;
+              acceptingInput = true;
+              stimulusOnsetTime = performance.now();
+              updateVRBoard(
+                `3. RADAR ÁGIL — RONDA ${currentLevel}/${MAX_ROUNDS_PER_GAME}`,
+                `¡AHORA! Toca rápido en orden los ${seqLength} orbes`,
+                `Progreso: 0 de ${seqLength}`
+              );
+            }, 380));
+          }
+        }, (step + 1) * intervalMs));
+      });
+    }
+
+    function handleAcousticClick(hitMesh) {
+      if (!acceptingInput || sessionState !== 'RUNNING') return;
+      const orbMesh = hitMesh.userData.index !== undefined ? hitMesh : hitMesh.parent;
+      if (!orbMesh || orbMesh.userData.index === undefined) return;
+
+      const idx = orbMesh.userData.index;
+      const expected = acousticSequence[acousticUserStep];
+      const rt = Math.round(performance.now() - stimulusOnsetTime);
+
+      if (idx === expected) {
+        reactionTimes.push(rt);
+        stimulusOnsetTime = performance.now();
+        setOrbVisualState(orbMesh, 'CORRECT');
+        playSpatialTone(orbMesh.position, baseRowFreqs[idx], 0.2, 'triangle', true, 0.7);
+        timers.push(setTimeout(() => setOrbVisualState(orbMesh, 'IDLE'), 260));
+
+        acousticUserStep++;
+        if (acousticUserStep === acousticSequence.length) {
+          acceptingInput = false;
+          correctTrials++;
+          playFeedbackSound(true);
+          window.syncAllHUDs();
+
+          if (currentLevel >= MAX_ROUNDS_PER_GAME) {
+            advanceToNextGame('6RondasCompletadas');
+          } else {
+            currentLevel++;
+            if (currentLevel > maxLevelReached) maxLevelReached = currentLevel;
+            window.syncAllHUDs();
+            updateVRBoard(`¡EXCELENTE AGILIDAD!`, `Siguiente ráfaga: Ronda ${currentLevel} de ${MAX_ROUNDS_PER_GAME}...`, `TR Medio: ${calculateRTStats(reactionTimes).mean} ms`);
+            timers.push(setTimeout(launchAcousticRound, 1100));
+          }
+        } else {
+          updateVRBoard(
+            `3. RADAR ÁGIL — RONDA ${currentLevel}/${MAX_ROUNDS_PER_GAME}`,
+            `¡Sigue rápido! Toca el siguiente orbe`,
+            `Progreso: ${acousticUserStep} de ${acousticSequence.length}`
+          );
+        }
+      } else {
+        acceptingInput = false;
+        commissionErrors++;
+        setOrbVisualState(orbMesh, 'WRONG');
+        setOrbVisualState(activeObjects[expected], 'REVEAL');
+        playFeedbackSound(false);
+        window.syncAllHUDs();
+        updateVRBoard('POSICIÓN INCORRECTA', 'El orbe DORADO muestra dónde sonó', `Repitiendo Ronda ${currentLevel}/${MAX_ROUNDS_PER_GAME}...`);
+        timers.push(setTimeout(launchAcousticRound, 1500));
+      }
+    }
+
+    window.switchProtocol = function(protoCode, isAutoJump = false) {
+      if (!isAutoJump && hasUnsavedData()) {
+        window.saveCurrentBlockToLog('CambioManualPrueba');
+      }
+      clearTimers();
+      pendingProtocol = null;
+      lastSavedSig = '';
+      currentProtocol = protoCode;
+      currentLevel = 1;
+      maxLevelReached = 1;
+      reactionTimes = [];
+      commissionErrors = 0;
+      omissionErrors = 0;
+      correctTrials = 0;
+
+      document.querySelectorAll('#clinical-hud .btn-group button').forEach(b => b.classList.remove('active'));
+      if (protoCode === 'CARDS') document.getElementById('btn-cards').classList.add('active');
+      else if (protoCode === 'GONOGO') document.getElementById('btn-gonogo').classList.add('active');
+      else if (protoCode === 'ACOUSTIC') document.getElementById('btn-acoustic').classList.add('active');
+
+      if (sessionState === 'RUNNING') {
+        launchActiveProtocolRound();
+      } else {
+        window.syncAllHUDs();
+      }
+    };
+
+    window.forceNextLevel = function() {
+      if (sessionState !== 'RUNNING') {
+        window.toggleSessionStartPause();
+        return;
+      }
+      if (currentLevel >= MAX_ROUNDS_PER_GAME) {
+        advanceToNextGame('SaltoManualRonda6');
+        return;
+      }
+      currentLevel++;
+      if (currentLevel > maxLevelReached) maxLevelReached = currentLevel;
+      launchActiveProtocolRound();
+    };
+
+    window.resetFullBattery = function() {
+      // Antes de reiniciar se guarda lo que haya (antes se perdía sin avisar)
+      if (!isNameLocked() && !hasStudentName()) { warnNameNeeded(); return; }
+      if (countdownActive) return;
+      if (hasUnsavedData()) window.saveCurrentBlockToLog('ReinicioManual');
+      sessionTimeRemaining = TOTAL_SESSION_SECONDS;
+      // Cuenta regresiva con el reloj detenido, y luego arranca desde el Juego 1
+      sessionState = 'PAUSED';
+      acceptingInput = false;
+      clearTimers();
+      clearStageObjects();
+      updateStartPauseButtonsUI();
+      startCountdown(() => {
+        sessionState = 'RUNNING';
+        updateStartPauseButtonsUI();
+        window.switchProtocol('CARDS', true);
+      });
+    };
+
+    // =========================================================================
+    // INTERACCIÓN CON LÁSER VR, RETÍCULA DE HOVER Y TECLADO VIRTUAL 3D
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const tempMatrix = new THREE.Matrix4();
+
+    function processInteraction(hitObj) {
+      const btnObj = hitObj.userData.isMenuBtn ? hitObj : (hitObj.parent && hitObj.parent.userData.isMenuBtn ? hitObj.parent : null);
+      if (btnObj) {
+        btnObj.position.z = btnObj.userData.baseZ - 0.02;
+        setTimeout(() => { btnObj.position.z = btnObj.userData.baseZ; }, 140);
+        playSpatialTone(new THREE.Vector3(0, EYE_CENTER_Y, -1.5), 620, 0.1, 'triangle');
+
+        const act = btnObj.userData.action;
+        if (act === 'START_PAUSE') {
+          window.toggleSessionStartPause();
+        } else if (act === 'NEW_STUDENT') {
+          window.prepareNewStudent();
+        } else if (act.startsWith('KB_') || act === 'VOICE_NAME') {
+          // Con la sesión en curso el nombre no se puede cambiar (usa "Nuevo Estudiante" para otra persona)
+          if (isNameLocked()) { playFeedbackSound(false); return; }
+          const cur = document.getElementById('subject-id').value;
+          if (act === 'KB_CHAR') {
+            if (cur.length < MAX_NAME_LENGTH) setStudentName(cur + btnObj.userData.keyVal);
+          } else if (act === 'KB_SPACE') {
+            if (cur.length > 0 && cur.length < MAX_NAME_LENGTH && !cur.endsWith(' ')) setStudentName(cur + ' ');
+          } else if (act === 'KB_BACK') {
+            setStudentName(cur.slice(0, -1));
+          } else if (act === 'KB_CLEAR') {
+            setStudentName('');
+          } else {
+            startVoiceDictation();
+          }
+        } else if (act === 'VOICE_TOGGLE') {
+          window.toggleGuideVoice();
+        } else if (act === 'NEXT_LVL') {
+          window.forceNextLevel();
+        } else if (act === 'RESET_ALL') {
+          window.resetFullBattery();
+        } else if (act === 'EXPORT_CSV') {
+          window.exportCSV();
+        } else {
+          window.switchProtocol(act, false);
+        }
+        return;
+      }
+      if (currentProtocol === 'CARDS') handleCardClick(hitObj);
+      else if (currentProtocol === 'GONOGO') handleGoNoGoClick(hitObj);
+      else if (currentProtocol === 'ACOUSTIC') handleAcousticClick(hitObj);
+    }
+
+    function onVRTrigger(event) {
+      const controller = event.target;
+      tempMatrix.identity().extractRotation(controller.matrixWorld);
+      raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+      raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+      const allTargets = [...activeObjects, ...menuButtons3D];
+      const hits = raycaster.intersectObjects(allTargets, true);
+      if (hits.length > 0) {
+        // El gamepad llega con el evento 'connected' (controller.gamepad no existe en three.js)
+        const pad = controller.userData.inputSource && controller.userData.inputSource.gamepad;
+        try {
+          if (pad && pad.hapticActuators && pad.hapticActuators[0]) pad.hapticActuators[0].pulse(0.55, 50);
+          else if (pad && pad.vibrationActuator) pad.vibrationActuator.playEffect('dual-rumble', { duration: 50, strongMagnitude: 0.55, weakMagnitude: 0.3 });
+        } catch (err) { /* sin vibración disponible */ }
+        processInteraction(hits[0].object);
+      }
+    }
+
+    const controllerModelFactory = new XRControllerModelFactory();
+    const controllers = [];
+
+    for (let i = 0; i < 2; i++) {
+      const controller = renderer.xr.getController(i);
+      controller.addEventListener('selectstart', onVRTrigger);
+      controller.addEventListener('connected', (e) => { controller.userData.inputSource = e.data; });
+
+      const laserGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -3.5)
+      ]);
+      const laserMat = new THREE.LineBasicMaterial({ color: 0xfbbf24 });
+      const laserLine = new THREE.Line(laserGeo, laserMat);
+
+      const reticle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.014, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      reticle.position.set(0, 0, -3.5);
+      reticle.visible = false;
+
+      controller.add(laserLine);
+      controller.add(reticle);
+      controller.userData.laserLine = laserLine;
+      controller.userData.reticle = reticle;
+
+      scene.add(controller);
+      controllers.push(controller);
+
+      const grip = renderer.xr.getControllerGrip(i);
+      grip.add(controllerModelFactory.createControllerModel(grip));
+      scene.add(grip);
+    }
+
+    let hoveredBtn = null;
+
+    function updateLaserHover() {
+      let currentHitBtn = null;
+      const allTargets = [...activeObjects, ...menuButtons3D];
+
+      controllers.forEach((ctrl) => {
+        const line = ctrl.userData.laserLine;
+        const reticle = ctrl.userData.reticle;
+        if (!line || !reticle) return;
+
+        tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+        raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+        raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+        const hits = raycaster.intersectObjects(allTargets, true);
+        if (hits.length > 0) {
+          const dist = hits[0].distance;
+          line.scale.z = dist / 3.5;
+          line.material.color.setHex(0x38bdf8);
+          reticle.visible = true;
+          reticle.position.set(0, 0, -dist);
+          reticle.material.color.setHex(0x38bdf8);
+
+          const hitObj = hits[0].object;
+          if (hitObj.userData.isMenuBtn) currentHitBtn = hitObj;
+        } else {
+          line.scale.z = 1.0;
+          line.material.color.setHex(0xfbbf24);
+          reticle.visible = false;
+        }
+      });
+
+      if (hoveredBtn && hoveredBtn !== currentHitBtn) {
+        hoveredBtn.scale.setScalar(1.0);
+      }
+      if (currentHitBtn) {
+        currentHitBtn.scale.setScalar(1.06);
+      }
+      hoveredBtn = currentHitBtn;
+    }
+
+    window.addEventListener('pointerdown', (e) => {
+      // Cualquier clic dentro del panel 2D (texto, fondo, barra de desplazamiento) no debe "atravesar" hacia las fichas 3D
+      if (e.target.closest && e.target.closest('#clinical-hud, .vr-button, button')) return;
+      if (e.target !== renderer.domElement) return;
+      const mouse = new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects([...activeObjects, ...menuButtons3D], true);
+      if (hits.length > 0) processInteraction(hits[0].object);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    showReadyStandbyScreen();
+    flushOutbox(); // reintenta lo que haya quedado pendiente de la vez anterior (y muestra el estado de la nube)
+
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const elapsed = clock.getElapsedTime();
+
+      if (renderer.xr.isPresenting) {
+        if (eyeCalibrationPending) {
+          renderer.xr.getCamera().getWorldPosition(headTmp);
+          if (headTmp.y > 0.4) { applyEyeHeight(headTmp.y); eyeCalibrationPending = false; }
+        }
+        updateLaserHover();
+      }
+
+      activeObjects.forEach((obj, idx) => {
+        if (currentProtocol === 'CARDS') {
+          obj.rotation.y += (obj.userData.targetRotY - obj.rotation.y) * 0.16;
+          obj.position.y = obj.userData.basePos.y + Math.sin(elapsed * 2 + idx) * 0.007;
+        } else if (currentProtocol === 'ACOUSTIC') {
+          obj.position.y = obj.userData.basePos.y + Math.sin(elapsed * 2.2 + idx) * 0.010;
+          if (obj.userData.ring1) {
+            obj.userData.ring1.rotation.z = elapsed * 0.8 + idx;
+            obj.userData.ring2.rotation.x = -elapsed * 1.1 + idx;
+          }
+        }
+      });
+      particles.rotation.y = elapsed * 0.02;
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>

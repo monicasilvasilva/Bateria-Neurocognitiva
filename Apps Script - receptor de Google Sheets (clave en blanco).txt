@@ -1,0 +1,81 @@
+// =====================================================================
+// RECEPTOR DE LA BATERIA NEUROCOGNITIVA VR (LUBIT) PARA GOOGLE SHEETS
+// Pega TODO este codigo en Extensiones > Apps Script de tu hoja de calculo.
+// Cada bloque guardado en las Quest llega aqui y se agrega como una fila.
+// =====================================================================
+
+// 1) Cambia esta clave por una palabra tuya. Debe ser IGUAL a SHEETS_TOKEN en el HTML.
+const TOKEN = 'cambia-esta-clave';
+
+// 2) Nombre de la pestana donde se guardan los datos (se crea sola si no existe).
+const SHEET_NAME = 'Datos';
+
+// ID de la hoja de calculo (por si el script no esta pegado dentro de ella).
+const SPREADSHEET_ID = '1xlHWsbv05kPf_JIA-4CeEWNWp6ehG9OOTB0KMAippq4';
+
+// Mismas 16 columnas del CSV + el ID unico de cada registro (evita filas repetidas).
+const HEADERS = [
+  'Fecha', 'Hora', 'Nombre_Estudiante', 'Prueba_Neurocognitiva', 'Detalle_Rondas_y_Cierre',
+  'Ronda_Alcanzada', 'Tiempo_Sesion_Transcurrido_Seg', 'Aciertos_Totales', 'Errores_Comision_o_Memoria', 'Errores_Omision',
+  'TR_Medio_ms', 'TR_Desviacion_Estandar_ms', 'TR_Minimo_ms', 'TR_Maximo_ms', 'Total_Respuestas', 'Tiempos_Individuales_ms',
+  'ID_Registro'
+];
+
+// Columnas que siempre deben guardarse como texto (nombre, prueba, detalle, tiempos): 3, 4, 5, 16, 17
+const TEXT_COLUMNS = [3, 4, 5, 16, 17];
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(20000);
+    locked = true;
+
+    const data = JSON.parse(e.postData.contents);
+    if (data.token !== TOKEN) return respuesta({ ok: false, error: 'clave incorrecta' });
+    if (!Array.isArray(data.rows)) return respuesta({ ok: false, error: 'sin filas' });
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(HEADERS);
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+    }
+
+    const idCol = HEADERS.length;
+    const last = sh.getLastRow();
+    const known = new Set(
+      last > 1 ? sh.getRange(2, idCol, last - 1, 1).getValues().map(r => String(r[0])) : []
+    );
+
+    const fresh = [];
+    data.rows.forEach(row => {
+      if (!Array.isArray(row) || row.length !== idCol) return;
+      const id = String(row[idCol - 1]);
+      if (!id || known.has(id)) return; // ya recibido antes
+      known.add(id);
+      fresh.push(row);
+    });
+
+    if (fresh.length > 0) {
+      TEXT_COLUMNS.forEach(c => sh.getRange(last + 1, c, fresh.length, 1).setNumberFormat('@'));
+      sh.getRange(last + 1, 1, fresh.length, idCol).setValues(fresh);
+    }
+    return respuesta({ ok: true, added: fresh.length, duplicates: data.rows.length - fresh.length });
+  } catch (err) {
+    return respuesta({ ok: false, error: String(err) });
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+// Sirve para comprobar en el navegador que el despliegue esta activo (abre la URL /exec).
+function doGet() {
+  return respuesta({ ok: true, mensaje: 'Receptor de la bateria LUBIT activo' });
+}
+
+function respuesta(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
